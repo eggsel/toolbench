@@ -39,38 +39,38 @@ async function route(){
 let F={q:'',c:'',s:'name'};
 async function shop(){
   const[a,b]=(location.hash.slice(1)||'shop').split('/'),qv=a==='search'?decodeURIComponent(b||''):'',cv=a==='cat'?b:'';
-  const p=await sb.from('products').select('*').eq('active',true).order('name');
+  await loadVars();const p=await sb.from('products').select('*').eq('active',true).order('name');
   if(p.error)throw p.error;prods=p.data||[];F={q:qv.toLowerCase(),c:cv||'',s:'name'};
   const cn=cats.find(x=>x.id==cv)?.name;if($('#hq'))$('#hq').value=qv;
   $('#app').innerHTML=(!qv&&!cv?`<section class="hero"><div><h1>Get the job done right.</h1><p>Tools, parts and hardware delivered to your door. Browse freely, and sign in when you are ready to order.</p><a class="btn" href="#cat/${cats[0]?.id||''}">Shop now</a></div><div class="hero-ic">🔨</div></section><div class="perks"><span>🚚 Delivery to your door</span><span>💵 Pay on delivery</span><span>✅ Quality tools and parts</span></div><div class="tiles">${cats.map(x=>`<a href="#cat/${x.id}">${esc(x.name)}</a>`).join('')}</div>`:'')
-  +`<div class="row top"><h2>${qv?'Results for “'+esc(qv)+'”':cn?esc(cn):'All products'}</h2><label class="mut">Sort <select onchange="F.s=this.value;draw()"><option value="name">Name</option><option value="lo">Price: low to high</option><option value="hi">Price: high to low</option></select></label></div><p class="mut" id="cnt"></p><div id="grid" class="grid"></div>`;draw()}
+  +`<div class="row top"><h2>${qv?'Results for “'+esc(qv)+'”':cn?esc(cn):'All products'}</h2><label class="mut">Sort <select onchange="F.s=this.value;draw()"><option value="name">Name</option><option value="lo">Price: low to high</option><option value="hi">Price: high to low</option></select></label></div>${canEdit()?'<p class="staffbar">👷 Staff view: tap ✏️ Edit on any product to change its details or photo. '+B('+ Add product','editProd()','')+'</p>':''}<p class="mut" id="cnt"></p><div id="grid" class="grid"></div>`;draw()}
 window.draw=()=>{const r=prods.filter(p=>(!F.q||(p.name+' '+(p.description||'')).toLowerCase().includes(F.q))&&(!F.c||p.category_id==F.c));
   r.sort(F.s==='lo'?(a,b)=>a.price-b.price:F.s==='hi'?(a,b)=>b.price-a.price:(a,b)=>a.name.localeCompare(b.name));
   $('#cnt').textContent=r.length+(r.length==1?' product':' products');
-  $('#grid').innerHTML=r.map(p=>`<div class="card pcard"><div class="img">${p.image_url?`<img src="${esc(p.image_url)}" alt="">`:'🔧'}</div><span class="cat">${esc(cats.find(c=>c.id==p.category_id)?.name)}</span><h3>${esc(p.name)}</h3><p class="mut">${esc(p.description)}</p><div class="price">${money(p.price)}</div><span class="tag ${p.stock<=0?'bad':p.stock<=p.reorder_level?'warn':'ok'}">${p.stock<=0?'Out of stock':p.stock<=p.reorder_level?'Only '+p.stock+' left':'In stock'}</span><button ${p.stock<=0?'disabled':''} onclick="add(${p.id})">Add to cart</button></div>`).join('')||'<p class="mut">No products match.</p>'};
+  $('#grid').innerHTML=r.map(p=>`<div class="card pcard"><div class="img" onclick="zoom(${p.id})" title="Click to view the full photo">${p.image_url?`<img src="${esc(p.image_url)}" alt="">`:'🔧'}</div><span class="cat">${esc(cats.find(c=>c.id==p.category_id)?.name)}</span><h3 class="lnk" onclick="zoom(${p.id})">${esc(p.name)}</h3><p class="mut">${esc(p.description)}</p>${vsel(p,'v')}<span class="tag ${p.stock<=0?'bad':p.stock<=p.reorder_level?'warn':'ok'}">${p.stock<=0?'Out of stock':p.stock<=p.reorder_level?'Only '+p.stock+' left':'In stock'}</span><button ${p.stock<=0?'disabled':''} onclick="addSel(${p.id},'v')">Add to cart</button>${canEdit()?`<button class="alt" onclick="editProd(${p.id})">✏️ Edit</button>`:''}</div>`).join('')||'<p class="mut">No products match.</p>'};
 window.hs=e=>{e.preventDefault();const v=$('#hq').value.trim();location.hash=v?'search/'+encodeURIComponent(v):'';return false};
 function catbar(){if(!$('#cats'))return;$('#cats').innerHTML='<a href="#">All products</a>'+cats.map(x=>`<a href="#cat/${x.id}">${esc(x.name)}</a>`).join('')}
 const saveCart=()=>{localStorage.setItem('cart',JSON.stringify(cart));nav()};
 window.add=id=>{const i=cart.find(x=>x.id==id);i?i.q++:cart.push({id,q:1});saveCart();toast('Added to cart')};
 window.qty=(id,v)=>{const i=cart.find(x=>x.id==id);const pr=prods.find(p=>p.id==id);i.q=Math.min(Math.max(1,parseInt(v)||1),pr?pr.stock:999);saveCart();cartView()};
 window.rm=id=>{cart=cart.filter(x=>x.id!=id);saveCart();cartView()};
-async function cartView(){
+async function cartView(){await loadVars();
   if(!prods.length)prods=(await sb.from('products').select('*').eq('active',true)).data||[];
-  const rows=cart.map(i=>({...i,p:prods.find(p=>p.id==i.id)})).filter(r=>r.p),total=rows.reduce((a,r)=>a+r.q*r.p.price,0);
-  $('#app').innerHTML='<h2>Your cart</h2>'+(rows.length?`<div class="wrap"><table><tr><th>Product<th>Price<th>Qty<th>Subtotal<th></tr>${rows.map(r=>`<tr><td>${esc(r.p.name)}<td>${money(r.p.price)}<td><input type="number" min="1" max="${r.p.stock}" value="${r.q}" style="width:70px" onchange="qty(${r.id},this.value)"><td>${money(r.q*r.p.price)}<td><button class="alt" onclick="rm(${r.id})">Remove</button></tr>`).join('')}</table></div><p class="tot" id="tot" data-sub="${total}">Total: ${money(total)}</p>`+
+  const rows=cartRows(),total=rows.reduce((a,r)=>a+r.q*r.p.price,0);
+  $('#app').innerHTML='<h2>Your cart</h2>'+(rows.length?`<div class="wrap"><table><tr><th>Product<th>Price<th>Qty<th>Subtotal<th></tr>${rows.map(r=>`<tr><td>${esc(r.p.name)}<td>${money(r.p.price)}<td><input type="number" min="1" max="${r.p.stock}" value="${r.q}" style="width:70px" onchange="qty2('${r.k}',this.value)"><td>${money(r.q*r.p.price)}<td><button class="alt" onclick="rm2('${r.k}')">Remove</button></tr>`).join('')}</table></div><p class="tot" id="tot" data-sub="${total}">Total: ${money(total)}</p>`+
    (user?`${checkoutForm()}`:'<div class="notice"><b>Sign in to place your order</b><p class="mut">You can keep browsing. Your cart is saved on this device.</p><a class="btn" href="#login" onclick="nx()">Sign in / Register to check out</a></div>'):'<p class="mut">Your cart is empty. <a href="#">Browse products</a></p>');if($('#dm')){dmChange();addrInit()}}
 
 function login(){$('#app').innerHTML=`<form class="form narrow" onsubmit="return signin(event)"><h2>Sign in or register</h2><input id="fn" placeholder="Full name (register only)"><input id="em" type="email" placeholder="Email" required><input id="pw" type="password" placeholder="Password, 6+ characters" minlength="6" required><div class="row"><button>Sign in</button><button type="button" class="alt" onclick="signup()">Register</button></div>${cfg()&&(window.SB_CONFIG?.url||window.CONFIG?.SUPABASE_URL)?'':`<button type="button" class="alt" onclick="localStorage.removeItem('sbcfg');location.reload()">Change Supabase project</button>`}</form>`}
 window.signin=async e=>{e.preventDefault();const{error}=await sb.auth.signInWithPassword({email:$('#em').value,password:$('#pw').value});if(error)return toast(error.message);const n=sessionStorage.getItem('next')||'';sessionStorage.removeItem('next');location.hash=n;return false};
 window.signup=async()=>{const{error}=await sb.auth.signUp({email:$('#em').value,password:$('#pw').value,options:{data:{full_name:$('#fn').value}}});toast(error?error.message:'Registered. Confirm your email if required, then sign in.')};
 async function myOrders(){
-  const{data,error}=await sb.from('orders').select('*,order_items(qty,products(name))').eq('user_id',user.id).order('created_at',{ascending:false});if(error)throw error;
-  $('#app').innerHTML='<h2>My orders</h2><div class="grid">'+(data.map(o=>`<div class="card"><div class="row"><b>Order #${o.id}</b><span class="tag">${o.status}</span></div><p>${o.order_items.map(i=>i.qty+' × '+esc(i.products?.name)).join('<br>')}</p><div class="row"><span class="mut">${new Date(o.created_at).toLocaleDateString()}</span><b>${money(o.total)}</b></div>${o.status==='pending'?`<button class="alt" onclick="cancelO(${o.id})">Cancel order</button>`:''}</div>`).join('')||'<p class="mut">No orders yet.</p>')+'</div>'}
+  const{data,error}=await sb.from('orders').select('*,order_items(qty,variant_label,products(name))').eq('user_id',user.id).order('created_at',{ascending:false});if(error)throw error;
+  $('#app').innerHTML='<h2>My orders</h2><div class="grid">'+(data.map(o=>`<div class="card"><div class="row"><b>Order #${o.id}</b><span class="tag">${o.status}</span></div><p>${o.order_items.map(i=>i.qty+' × '+esc(i.products?.name)+(i.variant_label?' ('+esc(i.variant_label)+')':'')).join('<br>')}</p><div class="row"><span class="mut">${new Date(o.created_at).toLocaleDateString()}</span><b>${money(o.total)}</b></div>${o.status==='pending'?`<button class="alt" onclick="cancelO(${o.id})">Cancel order</button>`:''}</div>`).join('')||'<p class="mut">No orders yet.</p>')+'</div>'}
 
 window.cancelO=async id=>{if(!confirm('Cancel this order?'))return;const{error}=await sb.rpc('cancel_my_order',{p_id:id});toast(error?error.message:'Order cancelled');myOrders()};
 
 /* ---------- admin ---------- */
-const shell=(t,h)=>{$('#app').innerHTML=`<div class="tabs">${ACC[role].map(k=>[k,TABS[k]]).map(x=>`<a class="${x[0]==t?'on':''}" href="#admin/${x[0]}">${x[1]}</a>`).join('')}</div>`+h};
+const shell=(t,h)=>{$('#app').innerHTML=`<div class="tabs">${ACC[role].map(k=>[k,TABS[k]]).map(x=>`<a class="${x[0]==t?'on':''}" href="#admin/${x[0]}">${x[1]}</a>`).join('')}<input id="aq" class="aq" type="search" placeholder="🔍 Search this page…" oninput="aFilter()"></div>`+h};
 async function dash(){
   const[o,p,it]=await Promise.all([sb.from('orders').select('total,status'),sb.from('products').select('*').order('stock'),sb.from('order_items').select('qty,products(name)')]);
   const orders=o.data||[],low=(p.data||[]).filter(x=>x.active&&x.stock<=x.reorder_level),rev=orders.filter(x=>x.status!='cancelled').reduce((a,x)=>a+Number(x.total),0),st={},top={};
@@ -97,8 +97,8 @@ window.delP=async id=>{if(!confirm('Delete this product?'))return;const{error}=a
 window.restock=async id=>{const x=ap.find(p=>p.id==id),n=parseInt(prompt('Units received for '+x.name+'?'));if(!n||n<1)return;const{error}=await sb.from('products').update({stock:x.stock+n}).eq('id',id);toast(error?error.message:'Stock updated');adminProducts()};
 window.addCat=async()=>{const n=(prompt('Category name')||'').trim();if(!n)return;const{error}=await sb.from('categories').insert({name:n});toast(error?error.message:'Category added');adminProducts()};
 async function adminOrders(){
-  const{data,error}=await sb.from('orders').select('*,order_items(qty,products(name))').order('created_at',{ascending:false});if(error)throw error;
-  shell('orders',`<h2>Orders & deliveries</h2><div class="wrap"><table><tr><th>#<th>Customer<th>Deliver to<th>Items<th>Total<th>Status</tr>${data.map(o=>`<tr><td>${o.id}<td>${esc(o.customer_name)}<br><small>${esc(o.phone)}</small><td>${esc(o.address)}<br><small>${esc([o.barangay,o.city,o.province].filter(Boolean).join(', '))} · ${esc(o.delivery_method||'')} · ${esc(o.delivery_date||'')} ${esc(o.delivery_slot||'')} · ${esc(o.payment_method||'')}${o.notes?'<br>Note: '+esc(o.notes):''}</small><td>${o.order_items.map(i=>i.qty+' × '+esc(i.products?.name)).join('<br>')}<td>${money(o.total)}<br><small>${esc(o.payment_status||'')}${o.payment_ref?' · Ref '+esc(o.payment_ref):''}</small><br><select onchange="setPay(${o.id},this.value)">${['unpaid','for_verification','paid'].map(s=>`<option ${s==o.payment_status?'selected':''}>${s}</option>`).join('')}</select><td><select onchange="setSt(${o.id},this.value)">${ST.map(s=>`<option ${s==o.status?'selected':''}>${s}</option>`).join('')}</select></tr>`).join('')||'<tr><td colspan="6">No orders yet.</tr>'}</table></div>`)}
+  const{data,error}=await sb.from('orders').select('*,order_items(qty,variant_label,products(name))').order('created_at',{ascending:false});if(error)throw error;
+  shell('orders',`<h2>Orders & deliveries</h2><div class="wrap"><table><tr><th>#<th>Customer<th>Deliver to<th>Items<th>Total<th>Status</tr>${data.map(o=>`<tr><td>${o.id}<td>${esc(o.customer_name)}<br><small>${esc(o.phone)}</small><td>${esc(o.address)}<br><small>${esc([o.barangay,o.city,o.province].filter(Boolean).join(', '))} · ${esc(o.delivery_method||'')} · ${esc(o.delivery_date||'')} ${esc(o.delivery_slot||'')} · ${esc(o.payment_method||'')}${o.notes?'<br>Note: '+esc(o.notes):''}</small><td>${o.order_items.map(i=>i.qty+' × '+esc(i.products?.name)+(i.variant_label?' ('+esc(i.variant_label)+')':'')).join('<br>')}<td>${money(o.total)}<br><small>${esc(o.payment_status||'')}${o.payment_ref?' · Ref '+esc(o.payment_ref):''}</small><br><select onchange="setPay(${o.id},this.value)">${['unpaid','for_verification','paid'].map(s=>`<option ${s==o.payment_status?'selected':''}>${s}</option>`).join('')}</select><td><select onchange="setSt(${o.id},this.value)">${ST.map(s=>`<option ${s==o.status?'selected':''}>${s}</option>`).join('')}</select></tr>`).join('')||'<tr><td colspan="6">No orders yet.</tr>'}</table></div>`)}
 window.setSt=async(id,s)=>{const{error}=await sb.from('orders').update({status:s}).eq('id',id);toast(error?error.message:'Status updated')};
 /* ---------- supply chain (staff) ---------- */
 const TABS={dash:'Dashboard',products:'Products & stock',orders:'Orders',components:'Components & BOM',procure:'Procurement',planning:'Forecast & production',deliveries:'Deliveries',users:'Users'};
@@ -210,11 +210,11 @@ const payBlock=(o,done)=>{const t=money(o.sub+o.fee);
   if(o.pay.startsWith('GCash'))return `<div class="notice"><b>Pay with GCash</b><br>Send <b>${t}</b> to <b>${esc(STORE.gcashName)}</b> · <b>${esc(STORE.gcashNumber)}</b><img src="gcash-qr.png" alt="" class="qr" onerror="this.remove()">${done?'':'<label>GCash reference number<input id="pr" placeholder="Reference no. from your GCash receipt" required></label>'}<small>Staff will verify your payment before processing your order.</small></div>`;
   return `<div class="notice">${o.pay.startsWith('Card')?'Please have your card ready. A card terminal will be available at handover.':'Please prepare <b>'+t+'</b> in cash. Exact change is appreciated.'}</div>`};
 window.checkout=async e=>{e.preventDefault();if(!user){location.hash='login';return false}
-  const pk=$('#dm').value=='pickup',rows=cart.map(i=>({q:i.q,p:prods.find(p=>p.id==i.id)})).filter(r=>r.p),sub=rows.reduce((a,r)=>a+r.q*r.p.price,0);
+  const pk=$('#dm').value=='pickup',rows=cartRows(),sub=rows.reduce((a,r)=>a+r.q*r.p.price,0);
   PEND={pk,rows,sub,fee:pk||sub>=5000?0:150,name:$('#cn').value.trim(),phone:$('#cp').value.trim(),address:pk?$('#br').value:$('#ca').value.trim(),barangay:pk?null:$('#bg').value,city:pk?null:$('#ct').value,province:pk?null:$('#pv').value,date:$('#dd').value,slot:$('#sl').value,pay:$('#pm').value,notes:$('#nt').value.trim()};
   slip(`<form onsubmit="return confirmOrder(event)"><h3>Review and confirm</h3>${slipBody(PEND)}${payBlock(PEND)}<div class="row noprint"><button class="alt" type="button" onclick="$('#slipd').close()">Back</button><button>Confirm order</button></div></form>`);return false};
 window.confirmOrder=async e=>{e.preventDefault();const o=PEND,b=e.submitter;o.ref=($('#pr')?.value||'').trim();if(b)b.disabled=true;
-  const{data,error}=await sb.rpc('place_order',{p_name:o.name,p_phone:o.phone,p_address:o.address,p_items:cart.map(i=>({product_id:i.id,qty:i.q})),p_method:o.pk?'pickup':'delivery',p_province:o.province,p_city:o.city,p_barangay:o.barangay,p_date:o.date,p_slot:o.slot,p_payment:o.pay,p_notes:o.notes||null,p_pay_ref:o.ref||null});
+  const{data,error}=await sb.rpc('place_order',{p_name:o.name,p_phone:o.phone,p_address:o.address,p_items:cart.map(i=>({product_id:i.id,variant_id:i.v||null,qty:i.q})),p_method:o.pk?'pickup':'delivery',p_province:o.province,p_city:o.city,p_barangay:o.barangay,p_date:o.date,p_slot:o.slot,p_payment:o.pay,p_notes:o.notes||null,p_pay_ref:o.ref||null});
   if(error){if(b)b.disabled=false;toast(error.message);return false}
   cart=[];saveCart();
   slip(`<h3>✅ Order placed</h3>${slipBody(o,data)}${payBlock(o,true)}${o.ref?`<p>GCash reference: <b>${esc(o.ref)}</b> (awaiting verification)</p>`:''}<div class="row noprint"><button class="alt" type="button" onclick="window.print()">Print slip</button><button type="button" onclick="$('#slipd').close();location.hash='orders'">View my orders</button></div>`);return false};
@@ -235,5 +235,56 @@ window.chatSend=async e=>{e.preventDefault();const i=$('#cin'),t=i.value.trim();
 window.insights=async()=>{const b=$('#aibox');b.textContent='Analyzing your data…';
   const{data,error}=await sb.functions.invoke('ai',{body:{mode:'insights'}});
   b.textContent=error||data?.error?'Could not generate insights. Check that the ai function is deployed and its API key is set.':data.reply};
+
+/* ---------- photos, quick edit, search ---------- */
+const canEdit=()=>!!ACC[role]?.includes('products');
+window.zoom=id=>{const p=prods.find(x=>x.id==id);if(!p)return;let d=$('#zoomd');
+  if(!d){d=document.createElement('dialog');d.id='zoomd';d.onclick=e=>{if(e.target===d)d.close()};document.body.append(d)}
+  d.innerHTML=`<button class="alt zx" onclick="$('#zoomd').close()" aria-label="Close">✕</button><div class="zimg">${p.image_url?`<img src="${esc(p.image_url)}" alt="${esc(p.name)}">`:'🔧'}</div><div class="zinfo"><span class="cat">${esc(cats.find(c=>c.id==p.category_id)?.name)}</span><h3>${esc(p.name)}</h3>${vsel(p,'zv')}<p>${esc(p.description)}</p><span class="tag ${p.stock<=0?'bad':p.stock<=p.reorder_level?'warn':'ok'}">${p.stock<=0?'Out of stock':p.stock+' in stock'}</span><button ${p.stock<=0?'disabled':''} onclick="addSel(${p.id},'zv');$('#zoomd').close()">Add to cart</button>${canEdit()?`<button class="alt" onclick="$('#zoomd').close();editProd(${p.id})">✏️ Edit this product</button>`:''}</div>`;d.showModal()};
+window.editProd=async id=>{let x={name:'',description:'',price:0,stock:0,reorder_level:10,image_url:'',active:true,category_id:cats[0]?.id};
+  if(id){const r=await sb.from('products').select('*').eq('id',id).single();if(r.error)return toast(r.error.message);x=r.data;window.VOLD=(await sb.from('product_variants').select('*').eq('product_id',id).order('id')).data||[]}else window.VOLD=[]
+  let d=$('#ped');if(!d){d=document.createElement('dialog');d.id='ped';document.body.append(d)}
+  d.innerHTML=`<form class="form" onsubmit="return saveProd(event,${id||0})"><h3>${id?'Edit product':'New product'}</h3><img id="pimg" class="pprev" src="${esc(x.image_url||'')}" alt="" ${x.image_url?'':'hidden'}>
+<label>Name<input name="name" value="${esc(x.name)}" required></label><label>Description<textarea name="description">${esc(x.description)}</textarea></label>
+<label>Category<select name="category_id">${cats.map(c=>`<option value="${c.id}" ${c.id==x.category_id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
+<div class="fgrid"><label>Price (₱)<input name="price" type="number" step="0.01" min="0" value="${x.price}" required></label><label>Stock<input name="stock" type="number" min="0" value="${x.stock}" required></label><label>Reorder level<input name="reorder_level" type="number" min="0" value="${x.reorder_level}" required></label></div>
+<label>Upload a photo<input type="file" accept="image/*" onchange="upImg(this)"></label>
+<label>or paste an image link<input name="image_url" id="piu" value="${esc(x.image_url||'')}" oninput="$('#pimg').src=this.value;$('#pimg').hidden=!this.value"></label>
+<div class="vbox"><b>Sizes / options</b><small class="mut">Leave empty if the product has one size. When sizes exist, price and stock come from them.</small><div id="vr">${VOLD.map(vrow).join('')}</div><button type="button" class="alt" onclick="$('#vr').insertAdjacentHTML('beforeend',vrow({}))">+ Add size</button></div>
+<label class="chk"><input type="checkbox" name="active" ${x.active?'checked':''}> Show in store</label>
+<div class="row"><button>Save</button><button type="button" class="alt" onclick="$('#ped').close()">Cancel</button></div></form>`;d.showModal()};
+window.editP=id=>editProd(id);
+window.upImg=async inp=>{const f=inp.files[0];if(!f)return;if(f.size>5e6)return toast('Photo must be under 5 MB');
+  const path=Date.now()+'-'+f.name.replace(/[^\w.-]/g,'_'),{error}=await sb.storage.from('product-images').upload(path,f,{contentType:f.type});
+  if(error)return toast(error.message);const u=sb.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+  $('#piu').value=u;$('#pimg').src=u;$('#pimg').hidden=false;toast('Photo uploaded. Press Save.')};
+window.saveProd=async(e,id)=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target)),
+  o={name:v.name,description:v.description,category_id:+v.category_id,price:+v.price,stock:+v.stock,reorder_level:+v.reorder_level,image_url:(v.image_url||'').trim()||null,active:!!v.active};
+  let pid=id,error;if(id)({error}=await sb.from('products').update(o).eq('id',id));else{const r=await sb.from('products').insert(o).select('id').single();error=r.error;pid=r.data?.id}
+  if(error)return toast(error.message),false;
+  const rows=[...document.querySelectorAll('#vr .vrow')].map(r=>({id:r.dataset.id?+r.dataset.id:null,label:r.querySelector('.vl').value.trim(),price:+r.querySelector('.vp').value,stock:+r.querySelector('.vs').value||0})).filter(r=>r.label);
+  const keep=new Set(rows.filter(r=>r.id).map(r=>r.id)),gone=(window.VOLD||[]).filter(v=>!keep.has(v.id)).map(v=>v.id);
+  if(gone.length){const d=await sb.from('product_variants').delete().in('id',gone);if(d.error)return toast(d.error.message),false}
+  for(const r of rows){const q=r.id?await sb.from('product_variants').update({label:r.label,price:r.price,stock:r.stock}).eq('id',r.id):await sb.from('product_variants').insert({product_id:pid,label:r.label,price:r.price,stock:r.stock});if(q.error)return toast(q.error.message),false}
+  $('#ped').close();toast('Product saved');route();return false};
+window.aFilter=()=>{const q=($('#aq').value||'').toLowerCase();document.querySelectorAll('#app table tr').forEach(r=>{if(r.querySelector('th'))return;
+  const c=r.cloneNode(true);c.querySelectorAll('select,button').forEach(e=>e.remove());
+  r.hidden=!!q&&!(c.textContent+' '+[...r.querySelectorAll('select')].map(s=>s.value).join(' ')).toLowerCase().includes(q)})};
+
+/* ---------- sizes / options ---------- */
+let VARS={};
+const loadVars=async()=>{const r=await sb.from('product_variants').select('*').order('price');VARS={};(r.data||[]).forEach(v=>(VARS[v.product_id]=VARS[v.product_id]||[]).push(v))};
+const vsel=(p,pre)=>{const vs=VARS[p.id];if(!vs?.length)return `<div class="price">${money(p.price)}</div>`;const f=vs.find(v=>v.stock>0)||vs[0];
+  return `<label class="vsel">Size / option<select id="${pre}${p.id}" onchange="vpick(${p.id},'${pre}')">${vs.map(v=>`<option value="${v.id}" ${v.stock<=0?'disabled':''}>${esc(v.label)}${v.stock<=0?' (out of stock)':''}</option>`).join('')}</select></label><div class="price" id="${pre}p${p.id}">${money(f.price)}</div>`};
+window.vpick=(id,pre)=>{const v=(VARS[id]||[]).find(x=>x.id==$('#'+pre+id).value);if(v)$('#'+pre+'p'+id).textContent=money(v.price)};
+window.add=(id,vid)=>{const i=cart.find(x=>x.id==id&&(x.v||null)==(vid||null));i?i.q++:cart.push({id,v:vid||null,q:1});saveCart();toast('Added to cart')};
+window.addSel=(id,pre)=>{const s=$('#'+pre+id);add(id,s?+s.value:null)};
+const cartRows=()=>cart.map(i=>{const p=prods.find(p=>p.id==i.id),v=i.v?(VARS[i.id]||[]).find(x=>x.id==i.v):null;
+  if(!p||(i.v&&!v)||(!i.v&&VARS[i.id]?.length))return null;
+  return{...i,p:v?{...p,name:p.name+' ('+v.label+')',price:v.price,stock:v.stock}:p,k:i.id+'_'+(i.v||0)}}).filter(Boolean);
+const cartItem=r=>cart.find(x=>x.id==r.id&&(x.v||null)==(r.v||null));
+window.qty2=(k,v)=>{const r=cartRows().find(x=>x.k==k);if(!r)return;cartItem(r).q=Math.min(Math.max(1,parseInt(v)||1),r.p.stock||999);saveCart();cartView()};
+window.rm2=k=>{const r=cartRows().find(x=>x.k==k);if(!r)return;cart=cart.filter(x=>x!==cartItem(r));saveCart();cartView()};
+const vrow=v=>`<div class="vrow" data-id="${v.id||''}"><input class="vl" placeholder="Size (e.g. 1/2 in)" value="${esc(v.label||'')}"><input class="vp" type="number" step="0.01" min="0" placeholder="₱ price" value="${v.price??''}"><input class="vs" type="number" min="0" placeholder="Stock" value="${v.stock??''}"><button type="button" class="alt" onclick="this.parentNode.remove()" aria-label="Remove size">✕</button></div>`;
 
 init();

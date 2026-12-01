@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Toolbench Supply – Hardware Store</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="util" id="util"></div>
+<header><a class="logo" href="#">🔧 Toolbench<b>Supply</b></a>
+<form class="hsearch" onsubmit="return hs(event)"><input id="hq" placeholder="What can we help you find?" aria-label="Search products"><button>Search</button></form><nav id="nav"></nav></header>
+<div id="cats"></div>
+<main id="app"></main>
+<footer>© Toolbench Supply · Tools, parts and hardware · Pay on delivery</footer>
+<div id="toast" hidden></div>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

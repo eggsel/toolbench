@@ -1,0 +1,1 @@
+window.SB_CONFIG={url:'https://ryyzjuzqpltewnuxgbsi.supabase.co',key:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ5eXpqdXpxcGx0ZXdudXhnYnNpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyNjcyMzUsImV4cCI6MjExMDg0MzIzNX0.Xu0-7LSdXcs-DmQsswWtT1HtNP6C4y7-xupx8z6AmOg'};

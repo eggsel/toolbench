@@ -98,3 +98,13 @@ footer{background:var(--bar);color:#bbb;text-align:center;padding:22px;font-size
 .vsel{display:flex;flex-direction:column;gap:2px;font-size:13px;font-weight:600}
 .vbox{border:1px dashed var(--line);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:6px}
 .vrow{display:flex;gap:6px}.vrow input{min-width:0}
+.brand{font-size:12px;font-weight:700;color:var(--red);text-transform:uppercase;letter-spacing:.4px}
+.buy{background:var(--bar)}.buy:hover{background:#000}
+.dng{color:var(--bad)}
+.pcard{cursor:pointer}.pcard button,.pcard select{cursor:pointer}
+td input[type=checkbox],th input[type=checkbox]{flex:none;width:18px;height:18px;padding:0}
+#cmpd{width:min(980px,96vw);max-height:92vh;overflow:auto}
+.aichat{max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.aichat .cm{max-width:92%}
+.aiform{display:flex;gap:6px;margin-top:8px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.chips button{font-size:12px;padding:4px 10px}
